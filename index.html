@@ -40,6 +40,7 @@
   .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
   #status{min-height:1.5em;margin-top:8px;color:var(--accent);font-weight:600;font-size:.85rem;}
   details{margin-top:8px;font-size:.85rem;}
+  #link-preview{min-height:80px;font-family:Consolas,monospace;font-size:.75rem;word-break:break-all;}
   #code{margin-top:8px;min-height:160px;font-family:Consolas,monospace;font-size:.75rem;}
 </style>
 </head>
@@ -96,8 +97,10 @@
     </div>
     <div id="status" role="status"></div>
     <div class="hint">Voor een HTML-blok (zoals de HTML-widget van Elementor): “Kopieer HTML”. Voor een linkveld van een knop of tekstlink: altijd “Kopieer alleen de link”, nooit een stuk uit de HTML.</div>
+    <label for="link-preview">Preview linkcode</label>
+    <textarea id="link-preview" readonly spellcheck="false" placeholder="Vul de velden in, dan verschijnt hier de link"></textarea>
     <details>
-      <summary>Bekijk de HTML-code</summary>
+      <summary>Bekijk de volledige button HTML-code</summary>
       <textarea id="code" readonly spellcheck="false"></textarea>
     </details>
   </section>
@@ -158,6 +161,7 @@
     html = href ? buildButton(href) : '';
     $('preview').innerHTML = buildButton(href || '#');
     $('code').value = html;
+    $('link-preview').value = href;
     $('error').textContent = t.error ||
       (href.startsWith('mailto:') && href.length > 1800 ? 'Lange tekst: sommige mailprogramma’s kappen die af. Kort hem liever in.' : '');
     ['copy-link','copy-code'].forEach(id => $(id).disabled = !href);
@@ -194,7 +198,7 @@
     render();
   }));
 
-  document.querySelectorAll('input, select, textarea:not(#code)').forEach(el => el.addEventListener('input', render));
+  document.querySelectorAll('input, select, textarea:not([readonly])').forEach(el => el.addEventListener('input', render));
   render();
 })();
 </script>
