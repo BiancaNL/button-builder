@@ -1,1 +1,202 @@
+<!--
+  Knoppenmaker
+  Copyright (C) 2026 Bianca van de Poel
+  Licensed under the GNU General Public License v3.0
+  https://www.gnu.org/licenses/gpl-3.0.html
+-->
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Button maker</title>
+<style>
+  :root{--ink:#1c2321;--soft:#5b6460;--line:#d5ddd9;--paper:#f5f5f5;--accent:#e65634;--danger:#a3231f;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--paper);color:var(--ink);line-height:1.5;}
+  main{max-width:1040px;margin:0 auto;padding:32px 20px;display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start;}
+  header{grid-column:1/-1;}
+  h1{margin:0;font-size:1.7rem;} header p{margin:4px 0 0;color:var(--soft);}
+  h2{font-size:1rem;margin:0 0 12px;}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;}
+  .output{position:sticky;top:16px;}
+  @media(max-width:800px){main{grid-template-columns:1fr;}.output{position:static;}}
+  label{display:block;font-weight:600;font-size:.85rem;margin:14px 0 4px;}
+  input,textarea,select{width:100%;padding:10px;font:inherit;font-size:.92rem;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);}
+  textarea{min-height:90px;resize:vertical;}
+  input[type=color]{width:80px;height:40px;padding:4px;}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .types{display:flex;background:var(--paper);border-radius:8px;padding:4px;gap:4px;}
+  button{font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;border-radius:6px;padding:10px 14px;border:1px solid var(--line);background:#fff;color:var(--ink);}
+  button:hover:not(:disabled){border-color:var(--accent);}
+  button:disabled{opacity:.45;cursor:default;}
+  .types button{flex:1;border-color:transparent;background:transparent;}
+  .types button[aria-pressed=true]{background:#fff;border-color:var(--accent);color:var(--accent);}
+  .primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .error{color:var(--danger);font-size:.8rem;margin-top:4px;}
+  .hint{color:var(--soft);font-size:.8rem;margin-top:4px;}
+  .stage{border:1px dashed var(--line);border-radius:8px;padding:36px 20px;}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  #status{min-height:1.5em;margin-top:8px;color:var(--accent);font-weight:600;font-size:.85rem;}
+  details{margin-top:8px;font-size:.85rem;}
+  #code{margin-top:8px;min-height:160px;font-family:Consolas,monospace;font-size:.75rem;}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Knoppenmaker</h1>
+    <p>Maak een knop, kopieer de HTML en plak die op je website.</p>
+  </header>
 
+  <section class="panel">
+    <h2>Wat doet de knop?</h2>
+    <div class="types">
+      <button type="button" data-type="mail" aria-pressed="true">E-mail opstellen</button>
+      <button type="button" data-type="link" aria-pressed="false">Webpagina openen</button>
+    </div>
+
+    <div id="mail-fields">
+      <label for="to">Naar (e-mailadres)</label>
+      <input id="to" type="text" inputmode="email" placeholder="naam@voorbeeld.nl">
+      <div class="hint">Meerdere adressen? Zet er een komma tussen.</div>
+      <label for="subject">Onderwerp</label>
+      <input id="subject" type="text" placeholder="Ik kom graag">
+      <label for="body">Voorgevulde tekst</label>
+      <textarea id="body" placeholder="Ik kom samen met "></textarea>
+      <div class="hint">De ontvanger kan dit nog aanpassen voor het versturen.</div>
+    </div>
+    <div id="link-fields" hidden>
+      <label for="url">Webadres</label>
+      <input id="url" type="url" placeholder="https://voorbeeld.nl/actie">
+    </div>
+
+    <label for="text">Tekst op de knop</label>
+    <input id="text" type="text" placeholder="Stuur e-mail">
+    <label for="color">Knopkleur</label>
+    <input id="color" type="color" value="#e65634">
+    <div class="hint">De tekstkleur wordt automatisch wit of donker.</div>
+    <label for="layout">Plaatsing</label>
+    <select id="layout">
+      <option value="left">Links</option>
+      <option value="center" selected>Midden</option>
+      <option value="right">Rechts</option>
+      <option value="full">Volle breedte</option>
+    </select>
+  </section>
+
+  <section class="panel output">
+    <h2>Voorbeeld</h2>
+    <div class="stage" id="preview"></div>
+    <div class="error" id="error" role="alert"></div>
+    <div class="actions">
+      <button type="button" id="copy-link">Kopieer alleen de link</button>
+      <button type="button" class="primary" id="copy-code">Kopieer HTML</button>
+    </div>
+    <div id="status" role="status"></div>
+    <div class="hint">Voor een HTML-blok (zoals de HTML-widget van Elementor): “Kopieer HTML”. Voor een linkveld van een knop of tekstlink: altijd “Kopieer alleen de link”, nooit een stuk uit de HTML.</div>
+    <details>
+      <summary>Bekijk de HTML-code</summary>
+      <textarea id="code" readonly spellcheck="false"></textarea>
+    </details>
+  </section>
+</main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let type = 'mail', href = '', html = '';
+
+  const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+  const validMail = s => /^[^@\s,]+@[^@\s,]+\.[^@\s,]+$/.test(s);
+
+  function validUrl(s){
+    try{ return ['http:','https:'].includes(new URL(s).protocol); }catch(e){ return false; }
+  }
+
+  function textColor(hex){
+    const [r,g,b] = [1,3,5].map(i => parseInt(hex.substr(i,2),16));
+    return (r*299 + g*587 + b*114) / 1000 > 150 ? '#1c2321' : '#ffffff';
+  }
+
+  // Geeft { href, error } terug
+  function target(){
+    if(type === 'link'){
+      const u = $('url').value.trim();
+      if(!u) return { href:'', error:'' };
+      return validUrl(u) ? { href:u, error:'' } : { href:'', error:'Geen geldig webadres. Begin met https://' };
+    }
+    const to = $('to').value.split(',').map(s => s.trim()).filter(Boolean);
+    const subject = $('subject').value.trim(), body = $('body').value;
+    if(!to.every(validMail)) return { href:'', error:'Controleer het e-mailadres.' };
+    if(!to.length && !subject && !body.trim()) return { href:'', error:'' };
+    const params = [];
+    if(subject) params.push('subject=' + encodeURIComponent(subject));
+    if(body.trim()) params.push('body=' + encodeURIComponent(body.replace(/\r?\n/g,'\r\n')));
+    const query = params.join('&').replace(/%2C/g, ',').replace(/%3A/g, ':');
+    const address = to.map(a => encodeURIComponent(a).replace(/%40/g,'@')).join(',');
+    return { href:'mailto:' + address + (query ? '?' + query : ''), error:'' };
+  }
+
+  function buildButton(link){
+    const bg = $('color').value;
+    const label = $('text').value.trim() || (type === 'mail' ? 'Stuur e-mail' : 'Lees meer');
+    const layout = $('layout').value;
+    const full = layout === 'full';
+    const style = 'display:' + (full ? 'block' : 'inline-block') + ';padding:14px 24px;border-radius:6px;' +
+      'background-color:' + bg + ';color:' + textColor(bg) + ';font-family:Arial,sans-serif;font-size:16px;' +
+      'font-weight:600;line-height:1.4;text-align:center;text-decoration:none;';
+    return '<div style="text-align:' + (full ? 'center' : layout) + ';">\n' +
+      '  <a href="' + esc(link) + '" style="' + style + '">' + esc(label) + '</a>\n' +
+      '</div>';
+  }
+
+  function render(){
+    const t = target();
+    href = t.href;
+    html = href ? buildButton(href) : '';
+    $('preview').innerHTML = buildButton(href || '#');
+    $('code').value = html;
+    $('error').textContent = t.error ||
+      (href.startsWith('mailto:') && href.length > 1800 ? 'Lange tekst: sommige mailprogramma’s kappen die af. Kort hem liever in.' : '');
+    ['copy-link','copy-code'].forEach(id => $(id).disabled = !href);
+    $('status').textContent = '';
+  }
+
+  function done(message){ $('status').textContent = message; }
+  function failed(){ done('Kopiëren lukte niet. Selecteer de code of het voorbeeld en kopieer handmatig.'); }
+
+  function copyText(text, message){
+    if(!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text).then(() => done(message), failed);
+  }
+
+  $('copy-code').addEventListener('click', () => copyText(html, 'HTML gekopieerd'));
+  $('copy-link').addEventListener('click', () => copyText(href, 'Link gekopieerd'));
+
+  // In het voorbeeld: een weblink opent in een nieuw tabblad, zodat je invoer blijft staan
+  $('preview').addEventListener('click', e => {
+    const a = e.target.closest('a');
+    if(!a) return;
+    e.preventDefault();
+    if(!href) return;
+    if(type === 'link') window.open(href, '_blank', 'noopener');
+    else location.href = href;
+  });
+
+  document.querySelectorAll('[data-type]').forEach(button => button.addEventListener('click', () => {
+    type = button.dataset.type;
+    document.querySelectorAll('[data-type]').forEach(b => b.setAttribute('aria-pressed', b === button));
+    $('mail-fields').hidden = type !== 'mail';
+    $('link-fields').hidden = type !== 'link';
+    $('text').placeholder = type === 'mail' ? 'Stuur e-mail' : 'Lees meer';
+    render();
+  }));
+
+  document.querySelectorAll('input, select, textarea:not(#code)').forEach(el => el.addEventListener('input', render));
+  render();
+})();
+</script>
+</body>
+</html>
